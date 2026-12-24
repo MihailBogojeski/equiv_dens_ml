@@ -296,6 +296,7 @@ def load_model(args, dataset, train=False):
                 parity=args.parity_en,
                 atom_dens=atom_dens,
                 L0_start=args.L0_start,
+                size_extensive_norm=args.en_size_extensive_norm,
             )
         elif args.energy_model == 'spherical_embedding':
             en_class = SphericalHarmonicsEmbeddingEnergyNetwork

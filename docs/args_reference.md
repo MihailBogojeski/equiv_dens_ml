@@ -145,6 +145,7 @@ These options define the equivariant neural network used for density and energy 
 |----------|------|--------|-------------|
 | `--normalize` | int | 0 | Internal normalization in the density network. |
 | `--normalize_en` | int | 0 | Internal normalization in the energy network. |
+| `--en_size_extensive_norm` | bool | False | Fixed input scaling of the energy network, measured once on training data, instead of signed square roots and a layer norm over the molecule. Energies of separated molecules are additive with `--normalize_en=0`. Train the density first (`--mode multiphase` or `energy`). |
 | `--parity_dens` | bool | False | Include parity equivariance for density prediction. |
 | `--parity_en` | bool | False | Include parity equivariance for energy prediction. |
 

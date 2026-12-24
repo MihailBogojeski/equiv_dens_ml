@@ -419,6 +419,12 @@ def main(argv=None):
         valid_check_best.append(False)
         valid_names.append('train_eval')
 
+    if args.en_size_extensive_norm and not restore and args.init_from is None:
+        if use_gpu:
+            model.cuda()
+        model.to(args.dtype)
+        train_utils.calibrate_energy_norm(model, train_data_loader, use_gpu)
+
     trainer = Trainer(model_path=directory, model=model, error_dict=error_dict,
                       optimizers=optimizers, schedulers=schedulers,
                       train_loader=train_data_loader,

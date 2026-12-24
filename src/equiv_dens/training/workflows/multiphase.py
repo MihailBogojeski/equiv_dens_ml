@@ -129,6 +129,8 @@ def main(argv=None):
         if args.use_gpu:
             model.cuda()
         model.to(args.dtype)
+        if args.en_size_extensive_norm and phase == 'energy' and not train_vars['restore']:
+            train_utils.calibrate_energy_norm(model, train_data_loader, use_gpu)
 
         # set wandb metric (x-axis) for training phase
         phase_metric = f'step_{phase}'

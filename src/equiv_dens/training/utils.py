@@ -545,6 +545,17 @@ def init_error_dict(args, test=False):
     return error_dict
 
 
+def calibrate_energy_norm(model, train_loader, use_gpu, n_batches=50):
+    """Measures the fixed input scales of --en_size_extensive_norm on batches of training data (new runs only)."""
+    def run():
+        compiled, model.compiled = model.compiled, False
+        for data, _ in zip(train_loader, range(n_batches)):
+            data = {k: v.cuda() if use_gpu and isinstance(v, torch.Tensor) else v for k, v in data.items()}
+            model(model.transform_input(data))
+        model.compiled = compiled
+    model.property_models['energy'].calibrate(run)
+
+
 def prepare_optimizers(args, model, phase=None):
     """
     Prepare optimizers and schedulers.

@@ -130,6 +130,8 @@ def main(argv=None):
     if args.use_gpu:
         model.cuda()
     model.to(args.dtype)
+    if args.en_size_extensive_norm and args.energy_weight > 0 and not train_vars['restore']:
+        train_utils.calibrate_energy_norm(model, train_data_loader, use_gpu)
 
     trainer = Trainer(model_path=train_vars['directory'],
                       model=model, error_dict=error_dict,

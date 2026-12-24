@@ -116,6 +116,10 @@ def parse_command_line_arguments(arg_file=None, *, argv=None):
                                   help="Internal normalization in network.")
     args_hyperparams.add_argument("--normalize_en", metavar='INT', type=int, default=0,
                                   help="Internal normalization in energy network.")
+    args_hyperparams.add_argument("--en_size_extensive_norm", metavar='True|False', type=str2bool, default=False,
+                                  choices=[True, False], help="Energy network (spherical, L0_start): divide the inputs by fixed rms values measured "
+                                  "on training data, instead of signed square roots and a layer norm over the molecule. The energies of separated "
+                                  "molecules are then additive (with --normalize_en=0). Needs a trained density model.")
     args_hyperparams.add_argument("--parity_dens", metavar='True|False', type=str2bool, default=False,
                                   choices=[True, False], help="Include parity equivariance for density prediction.")
     args_hyperparams.add_argument("--parity_en", metavar='True|False', type=str2bool, default=False,
