@@ -1,4 +1,5 @@
 from ast import Not
+import math
 import numpy as np
 from scipy.linalg import null_space
 import equiv_dens.utils.base as utils
@@ -158,8 +159,8 @@ def gto_norm(order, width):
 
     n1 = (order + 3) / 2
     n2 = order + 1
-    norm_factor = (sp.special.gamma(order / 2 + 1) * 2 ** (order) * (width ** (n1))) / (
-        (np.pi ** (3 / 2)) * sp.special.gamma(n2 + 1)
+    norm_factor = (math.gamma(order / 2 + 1) * 2 ** (order) * (width ** (n1))) / (
+        (np.pi ** (3 / 2)) * math.gamma(n2 + 1)
     )
     return norm_factor
 
