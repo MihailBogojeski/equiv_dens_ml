@@ -407,10 +407,7 @@ def main(argv=None):
         valid_check_best.append(False)
         valid_names.append('valid_cube')
     if getattr(args, 'train_eval_size', 0) > 0:
-        # A fixed training subset scored like the validation set (EMA weights, eval mode, whole subset), so
-        # the training curve is comparable with validation. The logged train_* metrics are batch averages
-        # taken with the raw weights mid-update; with L1 losses under Adam those oscillate with an amplitude
-        # set by the learning rate and sit well above the EMA-weight validation error early in training.
+        # Score a fixed training subset in eval/EMA mode alongside validation.
         n_eval = min(args.train_eval_size, len(train_dataset))
         train_eval_dataset = torch.utils.data.Subset(dataset, list(train_dataset.indices[:n_eval]))
         validation_loaders.append(set_up_data_loader(train_eval_dataset, args.valid_batch_size,

@@ -1,14 +1,4 @@
-"""Energy/force inference must not expand the density on a real-space grid.
-
-``DFTNetwork.forward`` used to run every trained property head, including
-``density``, even when the caller only wanted energy and forces. The density
-head indexes ``atoms['coords']``, so ASE BFGS either crashed (no grid) or
-spent minutes per step expanding ρ on a DFT quadrature (full grid). The
-energy head already consumes the equivariant features from
-``density_repr_model``; the grid expansion is only needed when the caller
-asks for ρ. Skipping it when ``coords`` is absent is the paper two-stage
-MD path and is what makes ``relax_water_clusters.py`` tractable.
-"""
+"""Energy/force inference skips grid-expanded density heads when ``coords`` is absent."""
 
 from __future__ import annotations
 

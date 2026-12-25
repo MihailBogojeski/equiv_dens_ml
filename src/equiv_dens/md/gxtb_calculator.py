@@ -88,12 +88,7 @@ def _parse_energy(workdir: Path) -> float:
 
 
 def _read_gradient_cycles(workdir: Path, n: int | None = None) -> tuple[float, np.ndarray]:
-    """Validate every cycle before accepting its energy and Eh/bohr derivatives.
-
-    Each cycle contains a header, labeled coordinate rows, then the same
-    number of unlabeled derivative rows. A malformed trailing cycle fails
-    rather than returning stale derivatives from an earlier cycle.
-    """
+    """Parse and validate all Turbomole $grad cycles, returning the final (energy, gradient)."""
     grad_path = workdir / "gradient"
     if not grad_path.exists():
         raise FileNotFoundError(f"g-xtb did not produce {grad_path}")

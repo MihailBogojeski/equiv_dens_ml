@@ -71,7 +71,7 @@ class SphericalHarmonicsEnergyNetwork(nn.Module):
                  parity=False,
                  atom_dens=None,
                  L0_start=True,
-                 size_extensive_norm=False,  # fixed rms scaling of the inputs instead of signed square roots and the layer norm over the molecule
+                 size_extensive_norm=False,  # fixed per-channel RMS input scaling
                  ):  # maximum nuclear charge ( + 1, i.e. 87 for up to Rn) for embeddings, can be kept at default
         super().__init__()
 
@@ -293,8 +293,7 @@ class SphericalHarmonicsEnergyNetwork(nn.Module):
         return getattr(self, "radial_width_filters_{}".format(L))
 
     def normed(self, name, x):
-        """x [1, N, M, C] divided by the fixed rms buffer name; in calibrate also records its sum of squares and the
-        number of entries per channel, over the atoms where the channel is non-zero."""
+        """Divide x [1, N, M, C] by buffer ``name``, recording per-channel stats during calibration."""
         if self.stats is not None:
             x_ = x.detach()
             cnt = (x_.abs().sum(-2, keepdim=True) > 0).sum((0, 1, 2)) * x_.shape[-2]
@@ -303,9 +302,7 @@ class SphericalHarmonicsEnergyNetwork(nn.Module):
         return x / getattr(self, name)
 
     def calibrate(self, run):
-        """Sets the rms buffers of size_extensive_norm from the data; run() passes batches through the model. First the
-        channel rms of the density features (floored at 1 % of the largest of the order, 1 for channels that are always
-        zero), then, with these in place, the rms of the output of L0_change."""
+        """Measure fixed input RMS buffers (then L0_change output RMS) by calling ``run()``."""
         for last in (False, True):
             self.stats = {}
             run()

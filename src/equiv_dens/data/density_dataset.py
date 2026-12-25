@@ -128,8 +128,7 @@ class AtomsDensityData(Dataset):
             )
 
         if atom_dens_path is not None:
-            # The published models' priors hold BSplines pickled before SciPy
-            # 1.15 changed the pickle format; without this they raise on load.
+            # Handle BSpline priors pickled on older SciPy releases.
             scipy_compat.enable_legacy_bspline_unpickling()
             self.atom_dens = np.load(atom_dens_path, allow_pickle=True).item()
             self._ensure_sad_mo_basis()

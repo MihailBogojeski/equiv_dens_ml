@@ -1,10 +1,4 @@
-"""Energy errors must pair each prediction with its own label.
-
-The model returns energies as (B, 1). The revision label files store them as
-(N,), and (B, 1) - (B,) broadcasts to (B, B): the loss scored every prediction
-against every label in the batch, so no revision energy head could learn
-energies (training MAE stuck at ~32 kcal/mol while forces trained).
-"""
+"""Energy errors must align (B, 1) predictions with (B,) labels without (B, B) broadcasting."""
 
 from __future__ import annotations
 

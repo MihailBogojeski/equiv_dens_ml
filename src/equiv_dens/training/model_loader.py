@@ -46,18 +46,13 @@ def _recover_scaling_std(model, force_scaling) -> None:
 
 
 def _drop_placeholder_scaling_std(state_dict) -> None:
-    """A state dict without an energy head was saved by a density-only phase, whose scaling.std is the placeholder 1."""
+    """Drop placeholder scaling.std from density-only state dicts."""
     if not any('property_models.energy' in key for key in state_dict):
         state_dict.pop('scaling.std', None)
 
 
 def _is_fatal_missing_key(key: str, args) -> bool:
-    """True when a missing state-dict key is a real load error.
-
-    ``init_`` buffers are written after construction and are never checkpointed.
-    ``integral_constraint`` is created only in ``density_fine_tuning`` (SI S1.3);
-    ``load_state_dict(strict=False)`` initialises it to ones.
-    """
+    """True when a missing state-dict key is fatal (ignores init_ buffers and integral_constraint)."""
     if getattr(args, 'ignore_missing_keywords', False):
         return False
     if 'init_' in key:
@@ -74,19 +69,7 @@ def _is_fatal_missing_key(key: str, args) -> bool:
 
 
 def _is_fatal_unexpected_key(key: str, args) -> bool:
-    """True when an unexpected state-dict key is a real load error.
-
-    Mirror of ``_is_fatal_missing_key`` for the opposite direction. A
-    checkpoint that went through ``density_fine_tuning`` (SI S1.3) carries
-    ``integral_constraint.integral_scale``, but that flag is set only
-    transiently during that training phase and is never written to
-    ``args.txt``. Reconstructing the model for evaluation therefore builds it
-    without the constraint submodule, and the trained key comes back on the
-    *unexpected* side of ``load_state_dict(strict=False)``. Treating a
-    missing constraint key as recoverable but an unexpected one as fatal
-    would make every fine-tuned checkpoint unloadable for eval while still
-    being loadable for further training, so the same tolerance applies here.
-    """
+    """True when an unexpected state-dict key is fatal (tolerates integral_constraint keys)."""
     if getattr(args, 'ignore_unexpected_keywords', False):
         return False
     if 'integral_constraint' in key:

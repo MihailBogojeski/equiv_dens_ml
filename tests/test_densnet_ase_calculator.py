@@ -54,11 +54,7 @@ def test_densnet_calculator_kcal_to_ev():
 
 
 class _DummyDensityEnergyModel(torch.nn.Module):
-    """Mirrors ``DFTNetwork.forward`` after the energy-only skip:
-
-    density/core_density run only when ``coords`` is present. A trained
-    density head in ``property_models`` is not enough to require a grid.
-    """
+    """Mirrors DFTNetwork.forward: density head runs only when ``coords`` is present."""
 
     def __init__(self, require_coords=False):
         super().__init__()
@@ -215,11 +211,7 @@ def test_infer_append_atom_density_from_energy_width():
 
 
 def test_resolve_inference_np_dataset_keeps_args_file_when_caller_omits_it(tmp_path):
-    """12-mer timing used to overwrite the thiophene npy with ethanol_train_10.
-
-    Ethanol is C/H/O (L=0 width 27). The polythiophene checkpoint was built
-    with C/H/S (width 30), so the energy head then failed to load.
-    """
+    """Keep the args file's np_dataset (e.g. C/H/S) instead of falling back to ethanol (C/H/O)."""
     repo = tmp_path
     (repo / "datasets").mkdir()
     thiophene = repo / "datasets" / "thiophene_all_train_d4.npy"

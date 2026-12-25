@@ -1,10 +1,4 @@
-"""SAD fine-tune must not NaN when the charge-projection denominator vanishes.
-
-``CoeffsIntegralConstraint`` with ``remove_atom_density=True`` subtracts
-``(v·w / w·w) w``. After density early-stop, water/cutoff jobs died with
-``Nans found in predicted density`` on the first fine-tune batch whose L0
-scales (or widths) made ``w·w == 0``.
-"""
+"""CoeffsIntegralConstraint with remove_atom_density=True must not NaN when w·w == 0."""
 
 from __future__ import annotations
 

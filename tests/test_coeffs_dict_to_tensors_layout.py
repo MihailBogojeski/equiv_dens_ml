@@ -1,15 +1,4 @@
-"""coeffs_dict_to_tensors must honour global sph_dict layout widths.
-
-The energy head sizes ``radial_scale_filters_L`` to the density network's
-global DF layout (sum of features over every Z in the dataset).  ``sph_dict``
-stores the corresponding global index ranges.  A molecule that only contains a
-subset of those elements still has to be packed into that full width so
-
-    scale_fs[L] * radial_scale_filters(L)
-
-broadcasts.  Sizing by ``sum(n_coeffs for Z in molecule)`` instead yields the
-QM7x energy failure ``38 vs 66`` on non-singleton dim 3.
-"""
+"""coeffs_dict_to_tensors must use global sph_dict layout widths across element subsets."""
 
 from __future__ import annotations
 
@@ -68,7 +57,7 @@ def test_coeffs_dict_to_tensors_uses_global_sph_dict_width() -> None:
     assert sph[0].shape[-1] == 66
     assert width[0].shape[-1] == 66
 
-    # The multiply that failed in tre-qm7x-energy must succeed.
+    # Broadcast multiply against global radial filters must succeed.
     filters = torch.ones(1, 66)
     out = scale[0] * filters
     assert out.shape == scale[0].shape

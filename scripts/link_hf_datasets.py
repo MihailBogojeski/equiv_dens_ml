@@ -1,29 +1,5 @@
 #!/usr/bin/env python3
-"""Symlink a downloaded Hugging Face datasets snapshot into ``datasets/``.
-
-Used by ``scripts/download_hf_datasets.sh`` after ``hf download``. Walks the
-downloaded root and, for every entry that is not already tracked by git under
-``datasets/``, creates (or refreshes) a symlink at the corresponding
-``datasets/`` path pointing back into the download root. Tracked geometry and
-manifest files (small ``.xyz``/``.json`` inputs kept in git) are left alone so
-mixed directories such as ``datasets/revision/water_clusters/`` end up with
-tracked files sitting next to symlinked label arrays.
-
-Purpose and usage:
-    Restore the ``datasets/`` layout that training/eval code expects after a
-    fresh clone plus ``hf download``, without duplicating any bytes.
-
-Parameters:
-    --data-root: Directory that ``hf download`` populated (the Hub repo mirror).
-    --repo-root: Root of this git checkout (defaults to the repo containing
-        this script).
-
-Side effects:
-    Creates symlinks under ``datasets/``. Never deletes or modifies files in
-    ``--data-root``. Existing broken symlinks at a target path are replaced;
-    existing real files/directories that are *not* git-tracked are left in
-    place with a warning (to avoid silently shadowing local work).
-"""
+"""Symlink a downloaded Hugging Face dataset directory into ``datasets/`` without touching git-tracked files."""
 from __future__ import annotations
 
 import argparse

@@ -468,19 +468,7 @@ def ase_atoms_to_model_inputs(atoms, cutoff, use_gpu=False):
 
 
 def model_needs_density_grid(model):
-    """True if ``model`` evaluates a density head that reads grid coordinates.
-
-    ``DFTNetwork.forward`` unconditionally runs every property model the
-    checkpoint was built with (see ``model_loader.build_model``), regardless
-    of what a caller actually wants back. A checkpoint trained with
-    ``density_weight > 0`` (or a core-density basis) carries a ``'density'``
-    or ``'core_density'`` entry in ``model.property_models``, and that head's
-    forward pass indexes ``inputs['coords']`` (see
-    ``equiv_dens.nn.property_output.density.DensityOutput.forward``). If the
-    calculator does not attach an integration grid in that case, inference
-    crashes with ``KeyError: 'coords'`` -- the failure this function exists
-    to avoid (see ``relax_water_clusters.py`` / ``submit_hbond_relax.sbatch``).
-    """
+    """True if ``model`` has a grid-expanded density or core_density head."""
     property_models = getattr(model, "property_models", None)
     if not property_models:
         return False
@@ -492,11 +480,7 @@ def model_needs_density_grid(model):
 
 
 class DenSNetCalculator(Calculator):
-    """ASE energy+force calculator wrapping a loaded DenSNet model.
-
-    Model energies are interpreted as ``energy_unit`` (paper default kcal/mol)
-    and converted to eV / eV/Å for ASE.
-    """
+    """ASE energy/force/dipole calculator wrapping a loaded DenSNet model (converts energy_unit to eV)."""
 
     implemented_properties = ["energy", "forces", "dipole"]
 
@@ -599,18 +583,13 @@ class DenSNetCalculator(Calculator):
             atoms.get_positions(), dtype=torch.float32, device="cuda" if self.use_gpu else "cpu"
         ).unsqueeze(0)
         inputs = geometry_to_model_inputs(atom_numbers, positions, self.cutoff, self.use_gpu)
-        # Analytic dipoles restore the subtracted free-atom density from its
-        # coefficients, just as AtomsDensityData and DFTNetworkCalculator do.
-        # This head also runs during energy/force calls, without a density grid.
+        # Attach free-atom coefficients for analytic dipole heads (even without a density grid).
         if self.remove_atom_density and self.atom_dens is not None and self.atom_dens_type in {"mo_coeffs", "df_coeffs"}:
             key = "atom_" + self.atom_dens_type
             inputs[key], inputs[key + "_occ"], inputs[key + "_basis"] = orbitals.join_atom_coeffs(
                 torch.as_tensor(atom_numbers, dtype=torch.long), self.atom_dens, self.atom_dens_type
             )
-        # Energy/forces do not need a real-space grid: DFTNetwork.forward skips
-        # density/core_density when ``coords`` is absent. An intor dipole
-        # lives on spherical_coeffs and also does not need a grid. Attach
-        # one only when a density expansion is required.
+        # Only attach a real-space grid when density expansion is explicitly required.
         want_dipole = "dipole" in properties
         if self.need_density_grid:
             inputs = self._add_density_grid(inputs, atom_numbers, positions)
@@ -633,12 +612,7 @@ class DenSNetCalculator(Calculator):
                     inputs = self._add_density_grid(inputs, atom_numbers, positions)
                     results = self.model(inputs)
                 if "density" in results and "coords" in inputs:
-                    # Quadrature in float64: the electronic moment sums rho*w*(r-c)
-                    # over ~1e6 points whose absolute magnitude is thousands of e A
-                    # for an 80-atom chain, and float32 GPU reductions are
-                    # order-nondeterministic at ~1e-6 relative, i.e. ~1e-3 e A
-                    # of call-to-call noise in the dipole (observed 8.6e-4 e A on
-                    # the polythiophene 8-mer; 1e-5 on ethanol-sized molecules).
+                    # Integrate dipole in float64 to avoid float32 GPU reduction noise on large molecules.
                     packed = {
                         "density": results["density"].to(torch.float64),
                         "coord_weights": inputs["coord_weights"].to(torch.float64),
@@ -730,13 +704,7 @@ def infer_append_atom_density(state):
 
 
 def resolve_inference_np_dataset(explicit, args_np_dataset, repo):
-    """Choose the npy that defines which elements the orbital basis includes.
-
-    ``load_densnet_calculator`` used to replace a missing caller path with
-    ``ethanol_train_10.npy`` even when the args file already named the
-    training set. Ethanol is C/H/O; a thiophene checkpoint is C/H/S, so the
-    L=0 energy width became 27 instead of 30.
-    """
+    """Resolve the dataset .npy defining the element basis (explicit > args file > ethanol fallback)."""
     from pathlib import Path
 
     repo = Path(repo)
@@ -760,24 +728,12 @@ def resolve_inference_np_dataset(explicit, args_np_dataset, repo):
 
 
 def should_enable_inference_density_head(ckpt_state, args):
-    """True when an energy-only ext checkpoint still carries dens_model weights.
-
-    Phase-2 / ext runs set ``density_weight=0``, so ``load_model`` used to
-    omit ``property_models.density``. The spherical-coefficient network stays
-    in ``density_repr_model.1``; rebuilding the (parameter-free) expansion
-    head is what lets ``get_dipole_moment`` evaluate ρ on a grid.
-    """
+    """True when the checkpoint has dens_model weights so grid density expansion can be enabled."""
     return _checkpoint_has_dens_model(ckpt_state)
 
 
 def should_enable_inference_intor_head(ckpt_state, args):
-    """True when spherical coefficients can form an analytic (intor) dipole.
-
-    Energy-only ext checkpoints zero ``dipole_moment_weight`` and
-    ``dpm_intor``. The dens_model that produces those coefficients is still
-    in ``density_repr_model.1``. Building ``DipoleMomentIntorCalc`` avoids
-    the CPU Becke grid that idled the L40S on Torch gl* nodes.
-    """
+    """True when the checkpoint has dens_model weights for analytic (intor) dipole evaluation."""
     return _checkpoint_has_dens_model(ckpt_state)
 
 
@@ -801,12 +757,7 @@ def load_densnet_calculator(
     repo=None,
     pyscf_grid=None,
 ):
-    """Load a paper DenSNet run directory and return an ASE calculator.
-
-    ``use_gpu`` defaults to False so revision CPU jobs do not touch occupied
-    node GPUs. ``pyscf_grid`` overrides the args file: energy/force MD should
-    pass False so each step does not rebuild a DFT integration grid.
-    """
+    """Load a DenSNet run directory and return an ASE DenSNetCalculator."""
     import tempfile
     from pathlib import Path
 
@@ -817,11 +768,7 @@ def load_densnet_calculator(
     repo = Path(repo) if repo is not None else Path(__file__).resolve().parents[3]
     restart = Path(restart)
 
-    # An explicitly supplied args_file wins. It used to be third in this list,
-    # behind the run directory's own args.txt, so passing --args-file had no
-    # effect whenever the checkpoint shipped one -- which the published models
-    # all do. That silently reinstated the 2024 argument set, and the flags that
-    # did not exist in 2024 then took their modern defaults.
+    # Prefer an explicitly supplied args_file over the run directory's args.txt.
     candidates = []
     if args_file is not None:
         candidates.append(Path(args_file))
@@ -886,10 +833,7 @@ def load_densnet_calculator(
                 "orbitals_file",
                 "radial_coeffs_file",
                 "pseudo_pot_path",
-                # Architecture switches added after these checkpoints were
-                # written are absent from their stored args, so copying the
-                # stored args wholesale leaves them at today's defaults. They
-                # are inferred from the weights below instead.
+                # Architecture flags inferred from checkpoint weights below.
                 "L0_start",
                 "append_atom_density",
                 "num_en_basis_functions",
@@ -899,13 +843,7 @@ def load_densnet_calculator(
                     setattr(args, key, value)
     args.ignore_unexpected_keywords = True
 
-    # Read the architecture off the weights rather than trusting flags. A
-    # checkpoint predating a flag cannot record it, and the default silently
-    # builds layers it never trained: L0_start=True adds radial_L0_map, which
-    # then stays randomly initialised through a non-strict load. That produced
-    # energies that changed from one load of the same checkpoint to the next,
-    # and forces whose error exactly equalled the reference force magnitude --
-    # the signature of a model predicting nothing at all.
+    # Infer legacy architecture flags directly from checkpoint tensor shapes/keys.
     if ckpt_state is not None:
         energy_keys = [k for k in ckpt_state if k.startswith("property_models.energy")]
         if energy_keys:
@@ -939,10 +877,7 @@ def load_densnet_calculator(
     args.dens_dataset = None
     args.np_dataset_test = args.np_dataset
     args.dens_dataset_test = None
-    # Only fill these in when the args do not already name a file that exists.
-    # atom_dens_path in particular was overwritten unconditionally with the
-    # revision prior, so a published model was evaluated against a different
-    # free-atom reference than the one it learned to correct.
+    # Remap stale cluster paths; only fall back to defaults if still missing.
     for attr in (
         "orbitals_file",
         "radial_coeffs_file",
@@ -971,12 +906,7 @@ def load_densnet_calculator(
         if path.exists():
             setattr(args, attr, str(path))
 
-    # Ask for forces when the dataset carries them. load_model only rebuilds the
-    # VarianceScaling factor -- the training-set force standard deviation the
-    # model's outputs are expressed in -- when 'forces' is a required property.
-    # Without it the factor defaults to 1 and every energy and force comes back
-    # in normalised units, which looks like a model that has stopped responding
-    # to geometry rather than like a missing constant.
+    # Include forces when present so load_model can recover VarianceScaling.std.
     required_properties = []
     try:
         probe = np.load(args.np_dataset, allow_pickle=True).item()
@@ -1022,11 +952,7 @@ def load_densnet_calculator(
         if w is not None:
             ckpt_width = int(w.shape[1])
 
-    # append_atom_density doubles the energy head's L=0 input width by
-    # concatenating the prior's own coefficients. Which setting a checkpoint
-    # used cannot be read off a single tensor, so try loading once and flip
-    # append_atom_density on a size mismatch before giving up. For thiophene
-    # and ethanethiol the widths are 30 without and 60 with.
+    # Flip append_atom_density once on L=0 input-width mismatch.
     model = None
     for attempt in range(2):
         try:
@@ -1047,19 +973,14 @@ def load_densnet_calculator(
                 f"{args.atom_dens_path} is probably not the one it was trained with"
             )
 
-    # load_model restores the weights itself, but non-strict, so a shape or name
-    # disagreement leaves randomly initialised tensors behind and returns
-    # quietly. Re-checking here turns that into an error at load time rather
-    # than a plausible-looking number in a results file.
+    # Fail fast if non-strict loading left any mismatched shapes or unmatched weights.
     if ckpt_state is not None:
         live = model.state_dict()
         stale = [
             k for k, v in ckpt_state.items()
             if k in live and tuple(live[k].shape) != tuple(v.shape)
         ]
-        # The packed representation builds its Clebsch-Gordan tables on the fly (cg_product.py); checkpoints
-        # written by the earlier code carry them as buffers (*.clebsch_gordan.cg_matrix / cg_masked), which are
-        # not weights and have nothing to match.
+        # Ignore legacy Clebsch-Gordan buffers (rebuilt on the fly in cg_product.py).
         absent = [k for k in ckpt_state if k not in live and ".clebsch_gordan.cg_" not in k]
         if stale or absent:
             raise RuntimeError(

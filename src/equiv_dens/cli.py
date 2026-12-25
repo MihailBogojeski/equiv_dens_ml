@@ -1,8 +1,4 @@
-"""CLI for run.py and the equiv-dens entry point.
-
-Core subcommands dispatch to installed package modules. Run with
-``python run.py --help`` or ``equiv-dens --help`` after pip install.
-"""
+"""CLI for run.py and the equiv-dens entry point."""
 
 import equiv_dens.compat  # noqa: F401 - apply patches before any schnetpack import
 

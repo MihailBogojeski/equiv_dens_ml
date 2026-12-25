@@ -293,10 +293,7 @@ def coeffs_dict_to_tensors(coeffs, radial_coeffs=True, atom_df=None, atom_df_coe
             first_idx = i
             break
 
-    # Width must match the density network's global DF layout (dens_features),
-    # not the sum of features for Z present in this molecule.  sph_dict/L_dict
-    # holds that full layout; molecule-local sums produced the QM7x energy
-    # failure (scale_fs width 38 vs filters 66).
+    # Size tensors from global sph_dict layout rather than molecule-local elements.
     max_num_coeffs = [0] * (max_order + 1)
     max_num_radial = [0] * (max_order + 1)
 

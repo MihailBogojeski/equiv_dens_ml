@@ -1,10 +1,4 @@
-"""Energy test eval must accept every key ``ErrorDict.compute`` emits.
-
-``train_only_en.py`` initialises the running average from ``empty()`` and then
-adds each ``compute()`` entry. ``empty()`` omitted ``*_mse``, so every
-direct-water energy job died at ``Starting test evaluation!!!`` with
-``KeyError: energy_mse`` after the LR stop (e.g. job 16812650).
-"""
+"""ErrorDict.empty() and accumulate_running_errors must accept all keys emitted by compute()."""
 
 from __future__ import annotations
 

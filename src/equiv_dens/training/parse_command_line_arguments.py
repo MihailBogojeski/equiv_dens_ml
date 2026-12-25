@@ -25,8 +25,7 @@ def parse_command_line_arguments(arg_file=None, *, argv=None):
     args_restart.add_argument("--load_from", metavar='STR', type=str, default=None,
                               help="initialize model from given pth file (other architecture hyperparameters are ignored)")
     args_restart.add_argument("--init_from", metavar='FOLDER', type=str, default=None,
-                              help="energy mode: start the energy head from this energy run's best checkpoint "
-                                   "(a new run with a fresh optimizer; density weights still come from --load_from)")
+                              help="initialize energy head from best checkpoint in FOLDER (fresh optimizer)")
     args_restart.add_argument("--no_restore", metavar='True|False', type=str2bool, default=False,
                               choices=[True, False], help="Do not restore checkpoint.")
     args_restart.add_argument("--fix_arguments", metavar='True|False', type=str2bool, default=False,
@@ -117,9 +116,7 @@ def parse_command_line_arguments(arg_file=None, *, argv=None):
     args_hyperparams.add_argument("--normalize_en", metavar='INT', type=int, default=0,
                                   help="Internal normalization in energy network.")
     args_hyperparams.add_argument("--en_size_extensive_norm", metavar='True|False', type=str2bool, default=False,
-                                  choices=[True, False], help="Energy network (spherical, L0_start): divide the inputs by fixed rms values measured "
-                                  "on training data, instead of signed square roots and a layer norm over the molecule. The energies of separated "
-                                  "molecules are then additive (with --normalize_en=0). Needs a trained density model.")
+                                  choices=[True, False], help="Use fixed training-set RMS input scaling in energy network for size-extensive energies.")
     args_hyperparams.add_argument("--parity_dens", metavar='True|False', type=str2bool, default=False,
                                   choices=[True, False], help="Include parity equivariance for density prediction.")
     args_hyperparams.add_argument("--parity_en", metavar='True|False', type=str2bool, default=False,
@@ -176,11 +173,7 @@ def parse_command_line_arguments(arg_file=None, *, argv=None):
     args_training.add_argument("--split_seed", metavar='INT', type=int, default=42,
                                help="seed for splitting the dataset in training, validation and test sets")
     args_training.add_argument("--init_seed", metavar='INT', type=int, default=None,
-                               help="seed for weight initialisation and batch shuffling. Distinct from "
-                                    "--split_seed, which only chooses the train/valid/test partition: an "
-                                    "ensemble built by varying --split_seed measures sensitivity to the "
-                                    "split, not the run-to-run spread of the model. Unset keeps the "
-                                    "previous non-deterministic behaviour.")
+                               help="seed for weight initialization and batch shuffling (distinct from --split_seed)")
     args_training.add_argument("--optimizer", metavar='adam|amsgrad|sgd', type=str, default='sgd',
                                choices=['adam', 'amsgrad', 'sgd'], help="optimizer used for training")
     args_training.add_argument("--lookahead_k", metavar='INT', type=int, default=5,
@@ -319,8 +312,7 @@ def parse_command_line_arguments(arg_file=None, *, argv=None):
     args_training.add_argument("--cube_grid_valid", metavar='True|False', type=str2bool, default=False,
                                choices=[True, False], help="also use cube densty grid for validation.")
     args_training.add_argument("--train_eval_size", metavar='INT', type=int, default=0,
-                               help="Score this many training structures like the validation set (EMA weights, "
-                                    "eval mode) at every validation, logged as *_train_eval; 0 disables.")
+                               help="number of training structures evaluated in eval/EMA mode at each validation (0 disables)")
     args_training.add_argument("--cube_size", metavar='INT', type=int, default=50,
                                help="Size of the cubical grid")
     args_training.add_argument("--cube_extent", metavar='FLOAT', type=float, default=4.1483,

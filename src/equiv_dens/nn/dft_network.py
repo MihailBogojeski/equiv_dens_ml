@@ -5,18 +5,11 @@ from torch.utils._pytree import tree_leaves, tree_map
 from equiv_dens.utils.orbitals import CoeffsDict
 from equiv_dens.utils.scaling import UnitConversion, VarianceScaling
 
-# Grid-expanded density heads. Energy/forces already come from
-# ``density_repr_model`` features; these heads only need ``atoms['coords']``.
 _GRID_PROPERTIES = ("density", "core_density")
 
 
 def _skip_grid_property(key, atoms):
-    """True when a grid-expanded head cannot (and need not) run.
-
-    ASE energy/force calls do not attach an integration grid. Expanding ρ
-    on a DFT quadrature at every BFGS step is what made
-    ``relax_water_clusters.py`` take hours per frame.
-    """
+    """Skip grid-expanded density heads when no quadrature grid is attached."""
     return key in _GRID_PROPERTIES and "coords" not in atoms
 
 
@@ -318,8 +311,7 @@ class DFTNetwork(nn.Module):
             zs = atoms['batch_atom_numbers'].max(0)[0].tolist()
             inputs = atoms
             atoms = self._core(atoms['positions'], atoms)[1][0]
-            # _core returns the tensor outputs only; inputs that are not tensors (the free-atom basis of the
-            # dipole head, grid specs) are not among them and the heads below still need them
+            # Restore non-tensor inputs omitted from _core's tensor-only output.
             for key, value in inputs.items():
                 atoms.setdefault(key, value)
         if self.coeffs_head is not None:

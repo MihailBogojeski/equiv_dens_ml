@@ -221,12 +221,7 @@ class AdaptiveBatchSampler(Sampler[List[int]]):
             return (len(self.sampler) + self.max_elec_num - 1) // self.max_elec_num  # type: ignore[arg-type]
 
 class _PropertyCollate:
-    """Picklable ``collate_fn`` for spawn workers.
-
-    A nested function inside ``set_up_data_loader`` is not picklable. Density
-    jobs that finally honored ``--num_workers`` died at ``iter(loader)`` with
-    ``Can't get local object 'set_up_data_loader.<locals>.collate_fn'``.
-    """
+    """Picklable collate_fn wrapper for DataLoader spawn workers."""
 
     def __init__(self, dataset: Dataset) -> None:
         self.dataset = dataset
@@ -252,10 +247,7 @@ def set_up_data_loader(dataset: Dataset, batch_size: int = 1,
     batch_size (int): The batch size.
     electron_num_batching (bool): True to use adaptive batching based on number of electrons.
     use_gpu (bool): True to use GPU.
-    num_workers (int): DataLoader workers. Collate (``get_properties``) runs in
-        the worker when this is > 0, so the GPU process is not stuck on CPU
-        neighbor-list / grid work between steps. Default 0 keeps older runs
-        single-process.
+    num_workers (int): DataLoader worker count (0 = single-process).
     """
     if len(dataset) == 0:
         raise ValueError("Cannot create DataLoader for empty dataset")
@@ -267,8 +259,7 @@ def set_up_data_loader(dataset: Dataset, batch_size: int = 1,
     if num_workers > 0:
         worker_kwargs["prefetch_factor"] = 2
         worker_kwargs["persistent_workers"] = True
-        # Fork after the trainer has called ``cuda()`` raises
-        # ``Cannot re-initialize CUDA in forked subprocess``.
+        # Avoid forking after CUDA initialization.
         worker_kwargs["multiprocessing_context"] = "spawn"
     if electron_num_batching:
         sampler = SimilarSizeSampler(dataset, shuffle=shuffle, electron_batch_size=batch_size)

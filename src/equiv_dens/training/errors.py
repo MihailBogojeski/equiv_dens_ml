@@ -76,10 +76,7 @@ class ErrorDict:
                 else:
                     target = data[key]
                     if key == "energy" and predictions[key].shape != target.shape:
-                        # The model returns (B, 1); the revision label files store
-                        # energies as (N,), so the subtraction broadcast to (B, B)
-                        # and scored every prediction against every label in the
-                        # batch, which made energies unlearnable.
+                        # Match (N,) label shape to (B, 1) predictions to avoid (B, B) broadcasting.
                         if predictions[key].numel() != target.numel():
                             raise ValueError(f"energy predictions {tuple(predictions[key].shape)} and "
                                              f"labels {tuple(target.shape)} differ in size")
@@ -202,12 +199,7 @@ class ErrorDict:
 
 
 def accumulate_running_errors(running: dict, batch: dict, n: int) -> dict:
-    """Update a running mean with one ``ErrorDict.compute`` result.
-
-    ``compute`` can emit keys that ``empty`` does not pre-allocate (density
-    extras, or a newly added metric). Missing keys are inserted rather than
-    raising, which is what killed energy test eval with ``energy_mse``.
-    """
+    """Update running mean dict with one ErrorDict batch, inserting any new keys."""
     for key, value in batch.items():
         item = value.item() if hasattr(value, "item") else float(value)
         if key not in running:

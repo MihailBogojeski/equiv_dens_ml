@@ -1,10 +1,4 @@
-"""Per-molecule layer_norm_orders under torch.compile.
-
-seg = (molecule index of every atom, number of molecules) is an ordinary tensor argument, so a compiled
-representation (--compile, dynamic shapes) must honour the segments of the batch being traced *and* of every later
-batch: a later batch of the same size but different molecule boundaries must be normalised with its own statistics.
-Each call below is checked against the eager, per-molecule result.
-"""
+"""Per-molecule layer_norm_orders must honour changing segment boundaries under torch.compile."""
 
 import pytest
 import torch
@@ -12,8 +6,7 @@ import torch
 from equiv_dens.nn.modules.network_blocks import layer_norm_orders
 
 D = 1 + 3 + 5
-# Inductor's CPU C++ codegen (torch 2.13) fails on the index_add scatter of the per-molecule statistics; what this
-# test checks is dynamo's tracing of the segment argument, so on CPU the graph is run through aot_eager instead.
+# Use aot_eager on CPU where Inductor C++ codegen fails on index_add scatter.
 BACKEND = "inductor" if torch.cuda.is_available() else "aot_eager"
 
 
