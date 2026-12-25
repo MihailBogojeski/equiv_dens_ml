@@ -5,6 +5,13 @@ from torch.utils._pytree import tree_leaves, tree_map
 from equiv_dens.utils.orbitals import CoeffsDict
 from equiv_dens.utils.scaling import UnitConversion, VarianceScaling
 
+_GRID_PROPERTIES = ("density", "core_density")
+
+
+def _skip_grid_property(key, atoms):
+    """Skip grid-expanded density heads when no quadrature grid is attached."""
+    return key in _GRID_PROPERTIES and "coords" not in atoms
+
 
 def exact_unbacked_output_strides():
     """Make inductor return graph outputs whose strides depend on data-dependent (unbacked) sizes with exactly the strides
@@ -302,7 +309,11 @@ class DFTNetwork(nn.Module):
             if self.calculate_forces:
                 atoms['positions'].requires_grad_(True)
             zs = atoms['batch_atom_numbers'].max(0)[0].tolist()
+            inputs = atoms
             atoms = self._core(atoms['positions'], atoms)[1][0]
+            # Restore non-tensor inputs omitted from _core's tensor-only output.
+            for key, value in inputs.items():
+                atoms.setdefault(key, value)
         if self.coeffs_head is not None:
             # the tensor-only aux dict lost the lazy conversion of the packed coefficients, restore it
             atoms['slot_z'] = zs
@@ -311,6 +322,8 @@ class DFTNetwork(nn.Module):
         atoms['positions'].requires_grad_(False)
         if self.training:
             for key in self.no_force_props:
+                if _skip_grid_property(key, atoms):
+                    continue
                 atoms = self.property_models[key](atoms)
                 if key == 'density' and self.remove_atom_density:
                     atoms['density'] += atoms['atom_density']
@@ -323,6 +336,8 @@ class DFTNetwork(nn.Module):
         else:
             with torch.no_grad():
                 for key in self.no_force_props:
+                    if _skip_grid_property(key, atoms):
+                        continue
                     atoms = self.property_models[key](atoms)
                     if key == 'density' and self.remove_atom_density:
                         atoms['density'] += atoms['atom_density']

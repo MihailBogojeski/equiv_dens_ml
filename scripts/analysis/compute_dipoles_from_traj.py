@@ -42,24 +42,9 @@ E_BOHR_TO_DEBYE = 4.80320425
 
 
 def load_model_and_calculator(model_dir: Path, device: str = 'cuda'):
-    """
-    Load the polythiophene model and create a calculator.
-    
-    Uses the load_polythiophene_model function from the parallel script.
-    """
-    sys.path.insert(0, str(_REPO_ROOT / 'scripts'))
-    
-    from recompute_polythiophene_dipoles_parallel import load_polythiophene_model
-    
-    calculator, args = load_polythiophene_model(
-        model_path=model_dir,
-        device=device,
-        cpu_grid_generation=True,
-        enable_grid_caching=True,
-        gpu_grid_acceleration=False
-    )
-    
-    return calculator
+    """Load a DenSNet model and return its ASE calculator."""
+    from equiv_dens.commands.dipole import load_dipole_model
+    return load_dipole_model(model_path=model_dir, device=device)
 
 
 def compute_dipoles_from_trajectory(traj_file: Path, calculator, 

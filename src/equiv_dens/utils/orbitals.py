@@ -1,4 +1,5 @@
 from ast import Not
+import math
 import numpy as np
 from scipy.linalg import null_space
 import equiv_dens.utils.base as utils
@@ -158,8 +159,8 @@ def gto_norm(order, width):
 
     n1 = (order + 3) / 2
     n2 = order + 1
-    norm_factor = (sp.special.gamma(order / 2 + 1) * 2 ** (order) * (width ** (n1))) / (
-        (np.pi ** (3 / 2)) * sp.special.gamma(n2 + 1)
+    norm_factor = (math.gamma(order / 2 + 1) * 2 ** (order) * (width ** (n1))) / (
+        (np.pi ** (3 / 2)) * math.gamma(n2 + 1)
     )
     return norm_factor
 
@@ -292,24 +293,32 @@ def coeffs_dict_to_tensors(coeffs, radial_coeffs=True, atom_df=None, atom_df_coe
             first_idx = i
             break
 
+    # Size tensors from global sph_dict layout rather than molecule-local elements.
     max_num_coeffs = [0] * (max_order + 1)
     max_num_radial = [0] * (max_order + 1)
-    seen_z = []
 
-    for i in range(len(sph_coeffs)):
-        curr_coeffs = [0] * (max_order + 1)
-        for key in sph_coeffs[i].keys():
-            L = key[1]
+    for key, inds in sph_dict.items():
+        L = key[1]
+        if L > max_order:
+            continue
+        last = int(inds[-1])
+        needed = last + 1
+        if L == 0 and atom_df_coeffs is not None:
             z = key[0]
-            curr_coeffs[L] += sph_coeffs[i][key].shape[-1]
-            if L==0 and atom_df_coeffs is not None:
-                curr_coeffs[0] += atom_df_coeffs[z].shape[1]
-            if rad_scale[i][key].shape[-2] > max_num_radial[L]:
-                max_num_radial[L] = rad_scale[i][key].shape[-2]
-        if z not in seen_z:
-            seen_z.append(z)
-            for L in range(len(curr_coeffs)):
-                max_num_coeffs[L] += curr_coeffs[L]
+            if z in atom_df_coeffs:
+                first = int(inds[0])
+                n_inds = int(inds.shape[0]) if hasattr(inds, "shape") else len(inds)
+                needed = max(needed, last + first + n_inds + 1)
+                needed = max(needed, first + int(atom_df_coeffs[z].shape[1]))
+        if needed > max_num_coeffs[L]:
+            max_num_coeffs[L] = needed
+
+    if radial_coeffs:
+        for i in range(len(rad_scale)):
+            for key in rad_scale[i].keys():
+                L = key[1]
+                if rad_scale[i][key].shape[-2] > max_num_radial[L]:
+                    max_num_radial[L] = rad_scale[i][key].shape[-2]
 
     all_sph = [
         [

@@ -15,6 +15,15 @@ from equiv_dens.data.hamiltonian_dataset import seeded_random_split
 from equiv_dens.training.lookahead import Lookahead
 from equiv_dens.training.errors import ErrorDict
 import numpy as np
+import random
+
+
+def seed_everything(seed):
+    """Seed python, numpy, and torch RNGs for reproducible initialization and batch order."""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
 import equiv_dens.utils.base as base_utils
 
 
@@ -164,6 +173,10 @@ def modify_args_by_phase(args, orig_args, phase):
             * orig_args.fine_tuning_stop_lr_factor
         args.density_loss_comp = orig_args.density_loss_comp_ft
         args.density_loss_comp_weights = orig_args.density_loss_comp_ft_weights
+        # Enable charge conservation (and positivity for total-density models only).
+        args.integral_constraint = 'coeffs_in_coeffs_net'
+        if not getattr(orig_args, 'remove_atom_density', False):
+            args.positive_coeffs = True
     elif phase == 'dipole_moment':
         args.dipole_moment_weight = orig_args.dipole_moment_weight
         if orig_args.density_weight > 0:
@@ -514,6 +527,17 @@ def init_error_dict(args, test=False):
                                df_loss_weights=args.df_loss_weights,
                                )
     return error_dict
+
+
+def calibrate_energy_norm(model, train_loader, use_gpu, n_batches=50):
+    """Measures the fixed input scales of --en_size_extensive_norm on batches of training data (new runs only)."""
+    def run():
+        compiled, model.compiled = model.compiled, False
+        for data, _ in zip(train_loader, range(n_batches)):
+            data = {k: v.cuda() if use_gpu and isinstance(v, torch.Tensor) else v for k, v in data.items()}
+            model(model.transform_input(data))
+        model.compiled = compiled
+    model.property_models['energy'].calibrate(run)
 
 
 def prepare_optimizers(args, model, phase=None):

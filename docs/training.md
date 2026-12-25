@@ -18,8 +18,6 @@ python run.py train --mode density @config/training/h2o_small_all_001.txt
 python run.py train --mode joint @config/training/h2o_small_all_001.txt
 python run.py train --mode multiphase @config/training/h2o_small_all_001.txt
 python run.py train --mode energy @config/training/h2o_small_all_001.txt
-# QM7x energy phase (after density converged):
-python run.py train --mode energy @config/training/qm7x_energy_001.txt
 ```
 
 ## Quick tests
@@ -33,19 +31,6 @@ python run.py train @config/training/h2o_small_all_001.txt @config/training/test
 ## Configurations
 
 Argument files live in `config/training/`. See [args_reference.md](args_reference.md) for parameter documentation and [MODELS.md](MODELS.md) for model comparison.
-
-## QM7x two-phase workflow
-
-QM7x uses a density-then-energy workflow:
-
-1. **Phase 1 (density):** Train density-only until converged. A pre-trained model is provided in `paper/models/qm7x/2024-04-22_bjOUNzrR/`.
-2. **Phase 2 (energy):** Run energy-only training with the density head frozen:
-
-```bash
-python run.py train --mode energy @config/training/qm7x_energy_001.txt
-```
-
-Run `./scripts/setup_qm7x.sh` first to extract the archive. See the main [README](../README.md#qm7x-molecular-dataset) for prerequisites (density/DFT files, auxiliary basis files).
 
 ## Scripts
 

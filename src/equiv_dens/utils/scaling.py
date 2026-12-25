@@ -1,3 +1,4 @@
+import torch
 import torch.nn as nn
 import numpy as np
 
@@ -22,14 +23,12 @@ class UnitConversion(nn.Module):
 
 
 class VarianceScaling(nn.Module):
-    """Helper class for unit conversions"""
+    """Rescale energies and forces by training-set force std (stored as a checkpoint buffer)."""
 
     def __init__(self, x=None):
         super().__init__()
-        if x is None:
-            self.std = 1
-        else:
-            self.std = np.std(x)
+        std = 1.0 if x is None else float(np.std(x))
+        self.register_buffer("std", torch.as_tensor(std, dtype=torch.get_default_dtype()))
 
     def forward(self, atoms):
         if 'energy' in atoms.keys():

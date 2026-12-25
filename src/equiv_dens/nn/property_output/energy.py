@@ -71,6 +71,7 @@ class SphericalHarmonicsEnergyNetwork(nn.Module):
                  parity=False,
                  atom_dens=None,
                  L0_start=True,
+                 size_extensive_norm=False,  # fixed per-channel RMS input scaling
                  ):  # maximum nuclear charge ( + 1, i.e. 87 for up to Rn) for embeddings, can be kept at default
         super().__init__()
 
@@ -104,6 +105,8 @@ class SphericalHarmonicsEnergyNetwork(nn.Module):
         self.normalize = normalize
         self.atom_dens = atom_dens
         self.L0_start = L0_start
+        self.size_extensive_norm = size_extensive_norm
+        self.stats = None  # during calibrate: name -> (sum of squares, count) per channel
 
 
         if self.mixing_order is None:
@@ -134,7 +137,14 @@ class SphericalHarmonicsEnergyNetwork(nn.Module):
         if self.L0_start:
             self._order[0] = 0
         
-        if self.atom_dens is not None:
+        has_df_sad = (
+            self.atom_dens is not None
+            and all(
+                isinstance(self.atom_dens.get(z), dict) and "df_basis" in self.atom_dens[z]
+                for z in self.spherical_spec.keys()
+            )
+        )
+        if has_df_sad:
             # free-atom DF coefficients (s-type) of each element, in front of its L=0 channels: element z with n_z
             # predicted L=0 channels and m_z free-atom ones occupies [off_z, off_z + m_z + n_z), the free-atom ones first
             n0 = {z: sum(orb[1] for orb in spec if orb[2] == 0) for z, spec in self.spherical_spec.items()}
@@ -164,7 +174,12 @@ class SphericalHarmonicsEnergyNetwork(nn.Module):
                 L = orb[2]
                 curr_feats[L] += orb[1]
                 z = orb[0]
-                if self.atom_dens is not None and L==0:
+                if (
+                    self.atom_dens is not None
+                    and L == 0
+                    and isinstance(self.atom_dens.get(z), dict)
+                    and "df_coeffs" in self.atom_dens[z]
+                ):
                     curr_feats[0] += self.atom_dens[z]['df_coeffs'].shape[1]
 
             if self.compressed_extraction:
@@ -178,6 +193,11 @@ class SphericalHarmonicsEnergyNetwork(nn.Module):
                         self.dens_features[L] += curr_feats[L]
 
         self.order_max = max(self.mixing_order)
+        if size_extensive_norm:
+            for L, C in enumerate(self.dens_features):
+                self.register_buffer('sph_rms_{}'.format(L), torch.ones(C))
+                self.register_buffer('radial_rms_{}'.format(L), torch.ones(C))
+            self.register_buffer('out_rms', torch.ones(()))
         if clebsch_gordan is None:
             self.clebsch_gordan = ClebschGordanMatrix()
         else:
@@ -272,6 +292,31 @@ class SphericalHarmonicsEnergyNetwork(nn.Module):
     def radial_width_filters(self, L):
         return getattr(self, "radial_width_filters_{}".format(L))
 
+    def normed(self, name, x):
+        """Divide x [1, N, M, C] by buffer ``name``, recording per-channel stats during calibration."""
+        if self.stats is not None:
+            x_ = x.detach()
+            cnt = (x_.abs().sum(-2, keepdim=True) > 0).sum((0, 1, 2)) * x_.shape[-2]
+            ss, n = self.stats.get(name, (0, 0))
+            self.stats[name] = (ss + (x_ ** 2).sum((0, 1, 2)), n + cnt)
+        return x / getattr(self, name)
+
+    def calibrate(self, run):
+        """Measure fixed input RMS buffers (then L0_change output RMS) by calling ``run()``."""
+        for last in (False, True):
+            self.stats = {}
+            run()
+            for name, (ss, cnt) in self.stats.items():
+                if (name == 'out_rms') == last:
+                    buf = getattr(self, name)
+                    if buf.dim() == 0:
+                        ss, cnt = ss.sum(), cnt.sum()
+                    rms = (ss / cnt.clamp(min=1)).sqrt()
+                    if buf.dim() > 0:
+                        rms = torch.maximum(rms, 0.01 * rms.max())
+                    buf.copy_(torch.where(cnt > 0, rms, 1.))
+        self.stats = None
+
     def forward(self, atoms):
         idx_i = atoms['idx_i']
         idx_j = atoms['idx_j']
@@ -293,16 +338,20 @@ class SphericalHarmonicsEnergyNetwork(nn.Module):
                 scale_fs[L] = scale_fs[L] * self.radial_scale_filters(L)
                 width_fs[L] = width_fs[L] * self.radial_width_filters(L)
                 radial_comb = self.coeff_activation[L](scale_fs[L] * width_fs[L])
-                radial_comb = radial_comb / torch.sqrt(abs_(radial_comb) + 1e-8)
-                radial_comb = radial_comb.sum(-2, keepdim=True)
+                if self.size_extensive_norm:
+                    radial_comb = self.normed('radial_rms_{}'.format(L), radial_comb.sum(-2, keepdim=True))
+                else:
+                    radial_comb = radial_comb / torch.sqrt(abs_(radial_comb) + 1e-8)
+                    radial_comb = radial_comb.sum(-2, keepdim=True)
                 if self.L0_start:
                     radial_all = radial_all + self.radial_L0_map[L](radial_comb)
-                    xs.append(sph_fs[L])
+                    xs.append(self.normed('sph_rms_{}'.format(L), sph_fs[L]) if self.size_extensive_norm else sph_fs[L])
                 else:
                     xs.append(sph_fs[L] * radial_comb)
             if self.L0_start:
                 xs[0] = xs[0] * radial_all
-                xs[0] = xs[0] / torch.sqrt(abs_(xs[0]) + 1e-8)
+                if not self.size_extensive_norm:
+                    xs[0] = xs[0] / torch.sqrt(abs_(xs[0]) + 1e-8)
 
         else:
             xs = sph_fs
@@ -313,7 +362,9 @@ class SphericalHarmonicsEnergyNetwork(nn.Module):
         if self.L0_start:
             xs = self.L0_change(xs, seg)
 
-        if self.normalize > 1 or self.L0_start:
+        if self.size_extensive_norm:
+            xs = self.normed('out_rms', xs)
+        elif self.normalize > 1 or self.L0_start:
             xs = layer_norm_orders(xs, seg)
         # perform iterations over modular building blocks to get environment - dependent features
         fs = None

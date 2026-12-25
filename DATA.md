@@ -2,6 +2,34 @@
 
 Large trajectory and archive files (~9.7 GB) were moved off Git LFS to stay within GitHub's free tier (1 GiB). They are hosted on Zenodo/Figshare with persistent DOIs.
 
+## `datasets/` (Hugging Face Hub)
+
+The `datasets/` tree (paper-era `.npy` labels plus water clusters and
+malonaldehyde datasets) lives on
+[muhammadhasyim/equiv_dens_ml](https://huggingface.co/datasets/muhammadhasyim/equiv_dens_ml).
+Everything under `datasets/` is symlinked into a local data root, populated by:
+
+```bash
+pip install -U huggingface_hub  # provides the `hf` CLI
+scripts/download_hf_datasets.sh
+```
+
+This downloads into `/scratch/$USER/data/equiv_dens_ml` by default (override
+with `EQUIV_DENS_DATA_ROOT` or `--root DIR`), then symlinks the result into
+`datasets/` without touching git-tracked files. Use `--subset water|paper`
+to fetch only part of the Hub repo (`*qm7x*` files are excluded).
+
+**Not hosted on the Hub repo** (re-download from upstream instead):
+
+- `datasets/revision/omol_csh/*.h5` (~318 GB) — raw OMol25 CSH electronic-structure
+  dump. Fetch from [facebook/OMol25](https://huggingface.co/facebook/OMol25); the
+  largest shard alone (~258 GB) exceeds the Hub's per-file limit.
+- `datasets/revision/omol25/` (~20 GB) — OMol25 `train_4M` index mirror. Also from
+  [facebook/OMol25](https://huggingface.co/facebook/OMol25).
+
+See the [Hub dataset card](https://huggingface.co/datasets/muhammadhasyim/equiv_dens_ml)
+for the full directory map and file formats.
+
 ## Automated download
 
 After uploading to Zenodo and updating the record IDs in `scripts/download_data.sh`, run:

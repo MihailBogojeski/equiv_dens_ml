@@ -74,7 +74,14 @@ class ErrorDict:
                     error_dict[key + "_mae"] = loss
                     error_dict[key + "_rmse"] = loss
                 else:
-                    diff = predictions[key] - (data[key])
+                    target = data[key]
+                    if key == "energy" and predictions[key].shape != target.shape:
+                        # Match (N,) label shape to (B, 1) predictions to avoid (B, B) broadcasting.
+                        if predictions[key].numel() != target.numel():
+                            raise ValueError(f"energy predictions {tuple(predictions[key].shape)} and "
+                                             f"labels {tuple(target.shape)} differ in size")
+                        target = target.reshape(predictions[key].shape)
+                    diff = predictions[key] - target
                     if key == 'df_coeffs':
                         if self.df_loss_weights:
                             diff = diff * predictions['df_weights']
@@ -186,5 +193,17 @@ class ErrorDict:
             if self.loss_weights[key] > 0:
                 error_dict[key + "_mae"] = fill_value
                 error_dict[key + "_rmse"] = fill_value
+                error_dict[key + "_mse"] = fill_value
                 error_dict[key + "_loss"] = fill_value
         return error_dict
+
+
+def accumulate_running_errors(running: dict, batch: dict, n: int) -> dict:
+    """Update running mean dict with one ErrorDict batch, inserting any new keys."""
+    for key, value in batch.items():
+        item = value.item() if hasattr(value, "item") else float(value)
+        if key not in running:
+            running[key] = item
+        else:
+            running[key] += (item - running[key]) / n
+    return running

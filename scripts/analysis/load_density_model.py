@@ -202,9 +202,7 @@ def create_calculator(
     Returns:
         ASECalculatorWrapper instance
     """
-    # Import the calculator wrapper
-    sys.path.insert(0, str(_REPO_ROOT / 'scripts'))
-    from recompute_polythiophene_dipoles_parallel import ASECalculatorWrapper
+    from equiv_dens.commands.dipole import ASECalculatorWrapper
     
     data_atoms = dataset.get_properties(0)
     
