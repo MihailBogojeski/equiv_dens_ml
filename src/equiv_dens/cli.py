@@ -121,21 +121,24 @@ def _cmd_dipole(args: argparse.Namespace) -> int:
     cmd = [
         sys.executable,
         "-m", module,
-        "--trajectory",
-        str(args.trajectory),
-        "--model_path",
-        str(args.model),
-        "--oligomer",
-        args.oligomer or "8mer",
-        "--replica",
-        str(args.replica or 0),
-        "--start_frame",
-        str(args.start_frame or 0),
-        "--end_frame",
-        str(args.end_frame or 10),
-        "--output_dir",
-        str(args.output_dir or "scratch/dipole"),
+        "--trajectory", str(args.trajectory),
+        "--model", str(args.model),
+        "--start_frame", str(args.start_frame),
+        "--output_dir", str(args.output_dir),
+        "--device", str(args.device),
     ]
+    if args.end_frame is not None:
+        cmd.extend(["--end_frame", str(args.end_frame)])
+    if args.args_file is not None:
+        cmd.extend(["--args_file", str(args.args_file)])
+    if args.np_dataset is not None:
+        cmd.extend(["--np_dataset", str(args.np_dataset)])
+    if args.skip_existing:
+        cmd.append("--skip-existing")
+    if args.oligomer is not None:
+        cmd.extend(["--oligomer", str(args.oligomer)])
+    if args.replica is not None:
+        cmd.extend(["--replica", str(args.replica)])
     return subprocess.call(cmd, cwd=str(_REPO_ROOT), env=_env_with_src())
 
 
@@ -195,14 +198,18 @@ def main(argv=None) -> int:
     )
     p_test.set_defaults(func=_cmd_test)
 
-    p_dipole = subparsers.add_parser("dipole", help="Dipole recomputation (parallel/SLURM)")
-    p_dipole.add_argument("--trajectory", "-t", type=str, required=True, help="Path to trajectory .npy or .xyz")
-    p_dipole.add_argument("--model", "-m", type=str, required=True, help="Path to polythiophene model")
-    p_dipole.add_argument("--oligomer", type=str, default="8mer", help="Oligomer type (8mer, 10mer, 12mer)")
-    p_dipole.add_argument("--replica", type=int, default=0, help="Replica index")
+    p_dipole = subparsers.add_parser("dipole", help="Compute dipoles along a .npy/.npz/.xyz trajectory")
+    p_dipole.add_argument("--trajectory", "-t", type=str, required=True, help="Trajectory .npy, .npz, or .xyz")
+    p_dipole.add_argument("--model", "-m", type=str, required=True, help="Model run directory")
     p_dipole.add_argument("--start_frame", type=int, default=0, help="Start frame (inclusive)")
-    p_dipole.add_argument("--end_frame", type=int, default=10, help="End frame (exclusive)")
-    p_dipole.add_argument("--output_dir", "-o", type=str, default="scratch/dipole", help="Output directory")
+    p_dipole.add_argument("--end_frame", type=int, default=None, help="End frame (exclusive; default: all)")
+    p_dipole.add_argument("--output_dir", "-o", type=str, default="scratch/dipole", help="Output directory or .npz")
+    p_dipole.add_argument("--args_file", type=str, default=None, help="Optional args.txt override")
+    p_dipole.add_argument("--np_dataset", type=str, default=None, help="Optional reference .npy for basis/scaling")
+    p_dipole.add_argument("--device", type=str, default="cuda", choices=["cuda", "cpu"], help="Compute device")
+    p_dipole.add_argument("--skip-existing", action="store_true", help="Resume from existing output .npz")
+    p_dipole.add_argument("--oligomer", type=str, default=None, help="Optional label/subdir")
+    p_dipole.add_argument("--replica", type=int, default=None, help="Optional replica index")
     p_dipole.set_defaults(func=_cmd_dipole)
 
     p_experiment = subparsers.add_parser("experiment", help="Run repository-local experiments")
