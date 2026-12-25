@@ -6,13 +6,7 @@ Any publication that uses this code or its outputs should cite the associated ma
 
 ## Repository organization
 
-The reusable implementation is in `src/equiv_dens/`; JACS campaign code is in
-`experiments/jacs_revision/`. Existing script and config paths remain compatible.
-See [the repository map](docs/repository_layout.md) for canonical locations and
-[the refactor workflow](docs/refactor/workflow.md) for validation and adoption gates.
-
-Use `python run.py experiment jacs list` to inspect the experiment interface.
-This lists tasks without running calculations or submitting scheduler jobs.
+The reusable implementation lives in `src/equiv_dens/` (CLI via `run.py`, `equiv-dens`, or `python -m equiv_dens`), and existing script and config paths remain compatible. See [the repository layout](docs/repository_layout.md) for canonical locations.
 
 ## Requirements
 

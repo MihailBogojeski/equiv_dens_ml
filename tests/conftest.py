@@ -1,27 +1,6 @@
-"""Test-only helpers for assertions about relocated implementation source."""
-import json
 from pathlib import Path
 
 import pytest
-
-
-@pytest.fixture
-def implementation_text():
-    root = Path(__file__).resolve().parents[1]
-    mapping = {entry['old_path']: entry['canonical_target']
-               for entry in json.loads((root/'docs/refactor/migration_map.json').read_text())}
-
-    def read(path, **kwargs):
-        path = Path(path)
-        relative = str(path.relative_to(root))
-        target = mapping.get(relative)
-        if target is not None:
-            if target.startswith('equiv_dens.'):
-                path = root/'src'/(target.replace('.', '/')+'.py')
-            else:
-                path = root/target
-        return path.read_text(**kwargs)
-    return read
 
 
 # --- markers for tests that need local data or a GPU (skipped in upstream CI) ---------------------
