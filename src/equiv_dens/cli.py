@@ -212,14 +212,6 @@ def main(argv=None) -> int:
     p_dipole.add_argument("--replica", type=int, default=None, help="Optional replica index")
     p_dipole.set_defaults(func=_cmd_dipole)
 
-    p_experiment = subparsers.add_parser("experiment", help="Run repository-local experiments")
-    p_experiment.add_argument("campaign", choices=["jacs"])
-    p_experiment.add_argument("action", choices=["list", "run", "submit"])
-    p_experiment.add_argument("task", nargs="?")
-    p_experiment.add_argument("extra", nargs=argparse.REMAINDER)
-    from equiv_dens.commands.experiment import dispatch
-    p_experiment.set_defaults(func=dispatch)
-
     args, unknown = parser.parse_known_args(argv)
     if args.command == "test":
         # args files and flags for the evaluation, in their order (the test subparser has no REMAINDER argument)
