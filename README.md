@@ -126,7 +126,7 @@ equiv_dens_ml/
 ├── src/equiv_dens/      Model and training code
 ├── scripts/             Analysis and HPC scripts
 ├── paper/
-│   ├── models/          Trained models (polythiophene, ethanol, ethanethiol, resorcinol, qm7x)
+│   ├── models/          Trained models (polythiophene, ethanol, ethanethiol, resorcinol)
 │   ├── trajectories/    MD trajectories (.npy, .xyz)
 │   ├── results/         Output (dipole_parallel/, dipole_combined/)
 │   └── archives/        Original model/trajectory archives
@@ -180,42 +180,6 @@ The dataset generator runs PBE/aug-cc-pVDZ DFT with D4 on each frame of a trajec
 python scripts/data/generate_polythiophene_dataset.py --help
 ```
 
-### QM7x molecular dataset
-
-QM7x is a molecular dataset for density and energy training. The workflow is two-phase: (1) density-only training until converged, then (2) energy-only training with the density head frozen.
-
-**Setup:** Extract the archive and organize model and datasets:
-
-```bash
-./scripts/setup_qm7x.sh
-```
-
-The script looks for `qm7x250_model.zip` in `paper/archives/` or the parent directory. It extracts the converged density model to `paper/models/qm7x/2024-04-22_bjOUNzrR/` and base structures to `datasets/`.
-
-**Prerequisites:** Energy training requires density/DFT result files (with energy and forces labels) and auxiliary basis files in `datasets/`:
-
-- `qm7x_train_dft_augccpvdz.npy`, `qm7x_valid_dft_augccpvdz.npy`, `qm7x_test_dft_augccpvdz.npy`
-- `augccpvqzjkfit_orbital_basis_libcint_df.npy`
-- `augccpvqzjkfit_radial_coeffs_libcint_df.npy`
-- `free_atom_densities_augccpvdz_augccpvqzjkfit_pyscf_minimzed.npy` (note: original typo preserved)
-
-If these are not in the zip, they must be provided or generated separately.
-
-**Training workflow:**
-
-- **Phase 1 (density):** Already done. Model checkpoint: `paper/models/qm7x/2024-04-22_bjOUNzrR/best_bjOUNzrR.pth`
-- **Phase 2 (energy):** Run energy-only training, loading the frozen density model:
-
-```bash
-python run.py train --mode energy @config/training/qm7x_energy_001.txt
-```
-
-**Optional overrides:** `--save_dir`, `--max_steps`, `--load_from`, etc. Example dry run:
-
-```bash
-python run.py train --mode energy @config/training/qm7x_energy_001.txt --max_steps=10 --save_dir=scratch/qm7x_test
-```
-
 ### IR spectrum from dipole trajectories
 
 IR spectra can be computed from ML dipole moment trajectories using MESA/MaxEnt.
@@ -260,17 +224,8 @@ Large paper-era trajectories and archives may still use Git LFS or external host
 After cloning, run `git lfs pull` if pointer files remain. See [DATA.md](DATA.md)
 and `./scripts/download_data.sh` for Zenodo/Figshare assets.
 
-**Local-only (gitignored):** all `datasets/**/*.npy` label/basis arrays, revision
-campaign bulk under `datasets/revision/` (ORCA shards, assembled labels, QM7-X,
-OMol25 CSH HDF5, MD expansions), model checkpoints (`*.pth` / `*.pt`), training
-run directories, and raw `results/revision/` ORCA/MD/eval trees. Regenerate labels
-with `scripts/revision/` (SAD via `build_sad_prior.py`; QM7-X via
-`./scripts/setup_qm7x.sh`).
-
-**Still tracked:** small authored campaign geometry inputs (`*.xyz`, manifest
-`*.json` under `datasets/revision/water_clusters/`, `water_ood/`, `malonaldehyde/`,
-`ood/`, `pbe0/`, and `omol_csh/manifests/`), plus compact analysis summaries
-(`results/revision/**/*.json|jsonl|md`).
+**Local-only (gitignored):** all `datasets/**/*.npy` label/basis arrays, model
+checkpoints (`*.pth` / `*.pt`), and training run directories.
 
 If models are missing after clone, run `./scripts/setup_paper_models.sh` (requires
 zip archives in `paper/archives/` or set `ARCHIVES_DIR`).

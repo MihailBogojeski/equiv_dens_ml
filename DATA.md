@@ -4,12 +4,10 @@ Large trajectory and archive files (~9.7 GB) were moved off Git LFS to stay with
 
 ## `datasets/` (Hugging Face Hub)
 
-The `datasets/` tree (~103 GB of paper-era `.npy` labels plus the JACS revision
-campaign: water clusters, malonaldehyde, QM7-X, OMol25/CSH manifests) lives on
+The `datasets/` tree (paper-era `.npy` labels plus water clusters and
+malonaldehyde datasets) lives on
 [muhammadhasyim/equiv_dens_ml](https://huggingface.co/datasets/muhammadhasyim/equiv_dens_ml).
-The checkout itself only tracks small authored geometry/manifest files
-(`.xyz`, `.json`, ~4.3 MB); everything else under `datasets/` is a symlink
-into a local data root, populated by:
+Everything under `datasets/` is symlinked into a local data root, populated by:
 
 ```bash
 pip install -U huggingface_hub  # provides the `hf` CLI
@@ -18,8 +16,8 @@ scripts/download_hf_datasets.sh
 
 This downloads into `/scratch/$USER/data/equiv_dens_ml` by default (override
 with `EQUIV_DENS_DATA_ROOT` or `--root DIR`), then symlinks the result into
-`datasets/` without touching git-tracked files. Use `--subset water|qm7x|paper`
-to fetch only part of the Hub repo.
+`datasets/` without touching git-tracked files. Use `--subset water|paper`
+to fetch only part of the Hub repo (`*qm7x*` files are excluded).
 
 **Not hosted on the Hub repo** (re-download from upstream instead):
 
@@ -28,9 +26,6 @@ to fetch only part of the Hub repo.
   largest shard alone (~258 GB) exceeds the Hub's per-file limit.
 - `datasets/revision/omol25/` (~20 GB) — OMol25 `train_4M` index mirror. Also from
   [facebook/OMol25](https://huggingface.co/facebook/OMol25).
-- `datasets/revision/*/shards*/`, `datasets/revision/qm7x/shards/` — regenerated
-  ORCA job-tracking manifests (`scripts/revision/lib/build_shards_from_xyz.py`),
-  not scientific data.
 
 See the [Hub dataset card](https://huggingface.co/datasets/muhammadhasyim/equiv_dens_ml)
 for the full directory map and file formats.

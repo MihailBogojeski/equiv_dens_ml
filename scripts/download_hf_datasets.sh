@@ -4,7 +4,7 @@
 # intentionally NOT hosted here (OMol25 raw CSH dump, OMol25 train_4M index).
 #
 # Usage:
-#   scripts/download_hf_datasets.sh [--subset water|qm7x|paper|all] [--root DIR]
+#   scripts/download_hf_datasets.sh [--subset water|paper|all] [--root DIR]
 #
 # Env overrides:
 #   EQUIV_DENS_DATA_ROOT   Local download target (default: /scratch/$USER/data/equiv_dens_ml,
@@ -42,13 +42,12 @@ fi
 
 mkdir -p "${DATA_ROOT}"
 
-INCLUDE_ARGS=()
+INCLUDE_ARGS=(--exclude "*qm7x*")
 case "${SUBSET}" in
     all) ;;
-    water) INCLUDE_ARGS=(--include "revision/water_*") ;;
-    qm7x) INCLUDE_ARGS=(--include "revision/qm7x/*") ;;
-    paper) INCLUDE_ARGS=(--include "*.npy") ;;
-    *) echo "Unknown --subset '${SUBSET}' (expected water|qm7x|paper|all)" >&2; exit 1 ;;
+    water) INCLUDE_ARGS+=(--include "revision/water_*") ;;
+    paper) INCLUDE_ARGS+=(--include "*.npy") ;;
+    *) echo "Unknown --subset '${SUBSET}' (expected water|paper|all)" >&2; exit 1 ;;
 esac
 
 echo "Downloading ${REPO_ID} (subset: ${SUBSET}) -> ${DATA_ROOT}"
