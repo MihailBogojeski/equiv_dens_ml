@@ -123,7 +123,7 @@ def run_molecular_dynamics(args, dataset, model, directory=None, model_code=None
         atom_dens_type=args.atom_dens_type,
         remove_atom_density=args.remove_atom_density,
         dpm_intor=getattr(args, 'dpm_intor', False),
-        enable_tf32=getattr(args, 'enable_tf32', True),
+        enable_tf32=getattr(args, 'enable_tf32', False),
         enable_inference_mode=getattr(args, 'enable_inference_mode', True),
         cache_grid=getattr(args, 'cache_grid', True),
         grid_cache_threshold=getattr(args, 'grid_cache_threshold', 0.1),
@@ -197,7 +197,7 @@ def run_molecular_dynamics(args, dataset, model, directory=None, model_code=None
                 warmup_simulator = warmup_simulator.to('cuda')
             warmup_simulator = warmup_simulator.to(args.dtype)
             steps = 0
-            while steps < args.md_steps//20:
+            while steps < (args.warm_up_steps if args.warm_up_steps is not None else args.md_steps//20):
                 steps += 100
                 warmup_simulator.simulate(100)
                 wandb_summary(wandb_run, md_system)

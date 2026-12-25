@@ -410,6 +410,8 @@ def parse_command_line_arguments(arg_file=None, *, argv=None):
                                  choices=[True, False], help="If true use Langevin dynamics, else use velocity Verlet.")
     args_simulation.add_argument("--warm_up", metavar="True|False", type=str2bool, default=True,
                                  choices=[True, False], help="If true use Langevin as warm up for 5%% of all simulation steps, and then switch to Verlet.")
+    args_simulation.add_argument("--warm_up_steps", metavar='INT', type=int, default=None,
+                                 help="Number of Langevin warm-up steps (default: md_steps//20).")
     args_simulation.add_argument("--simulation_type", metavar='STR', type=str, default='md',
                                  choices=['md', 'opt'], help="type of simulation to run.")
     args_simulation.add_argument("--port_num", metavar='INT', type=int, default=50007,
@@ -424,8 +426,8 @@ def parse_command_line_arguments(arg_file=None, *, argv=None):
                                  help="Write positions/dipoles to HDF5 every N steps (default 1). Use 4 for 4 fs spacing at 1 fs timestep.")
     args_simulation.add_argument("--dipole_every_n_steps", metavar='INT', type=int, default=10,
                                  help="Compute dipole every N MD steps when using dpm_intor (default 10, use 1 for every step).")
-    args_simulation.add_argument("--enable_tf32", metavar='True|False', type=str2bool, default=True,
-                                 choices=[True, False], help="Enable TF32 for faster GPU matmul (default: True).")
+    args_simulation.add_argument("--enable_tf32", metavar='True|False', type=str2bool, default=False,
+                                 choices=[True, False], help="Enable TF32 for faster GPU matmul (default: False; TF32 noise through the energy head's signed-sqrt normalisation causes rare large force spikes in MD).")
     args_simulation.add_argument("--enable_inference_mode", metavar='True|False', type=str2bool, default=True,
                                  choices=[True, False], help="Use torch.inference_mode for faster inference (default: True).")
     args_simulation.add_argument("--cache_grid", metavar='True|False', type=str2bool, default=True,
