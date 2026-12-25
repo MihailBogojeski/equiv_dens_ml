@@ -2,41 +2,6 @@
 
 Large trajectory and archive files (~9.7 GB) were moved off Git LFS to stay within GitHub's free tier (1 GiB). They are hosted on Zenodo/Figshare with persistent DOIs.
 
-## Figure-reproduction kit (private Hub repo)
-
-Everything the JACS-revision figures, tables and the step-timing benchmark read
-(label arrays, SAD priors, atomic energies, basis tables, the minimal checkpoints
-of every scored model, and the score/evaluation outputs) is packaged as the
-private dataset repo
-[muhammadhasyim/equiv_dens_ml_dataset](https://huggingface.co/datasets/muhammadhasyim/equiv_dens_ml_dataset)
-(about 16 GiB), laid out exactly like this checkout (`datasets/`,
-`results/revision/`, `paper/models/`). Once your Hugging Face account has been
-granted access:
-
-```bash
-pip install -U huggingface_hub && hf auth login
-scripts/data/fetch_reproduction_kit.sh --verify
-```
-
-This downloads the kit (default `/scratch/$USER/data/equiv_dens_ml_dataset`,
-override with `--root` or `EQUIV_DENS_KIT_ROOT`), checks every file against the
-kit's `manifest.json`, and symlinks the entries that are missing from the
-checkout into place without touching tracked or local files. The kit's
-`README.md` lists the command behind each figure. `scripts/data/build_reproduction_kit.py`
-builds, uploads and verifies the kit.
-
-Since 6 November 2026 the project's Hugging Face data live in three repositories:
-
-| Repository | Visibility | Contents |
-|---|---|---|
-| [equiv_dens_ml](https://huggingface.co/datasets/muhammadhasyim/equiv_dens_ml) | public | the canonical `datasets/` tree (paper-era labels, JACS revision label sets), plus the original-paper polythiophene trajectories (`paper/trajectories/`), QM9 (`qm9/`) and the QM9 basis tables (`basis/qm9_b3lyp_d4/`) that used to be separate topic repos |
-| [equiv_dens_ml_dataset](https://huggingface.co/datasets/muhammadhasyim/equiv_dens_ml_dataset) | private | the self-contained figure-reproduction kit described above |
-| [equiv-dens-research-archive](https://huggingface.co/datasets/muhammadhasyim/equiv-dens-research-archive) | private | cold storage of the 26 October 2026 snapshot (checkpoints, results, trajectories) as verified `.tar.zst` parts, with a catalog |
-
-The former topic repos (`equiv-dens-polythiophene`, `equiv-dens-qm9`, `equiv-dens-basis-assets`,
-`equiv-dens-paper-molecules`, `equiv-dens-qm7x`) were merged into `equiv_dens_ml` and retired; the
-"Merged collections" section of its dataset card maps every old path to its new location.
-
 ## `datasets/` (Hugging Face Hub)
 
 The `datasets/` tree (~103 GB of paper-era `.npy` labels plus the JACS revision
